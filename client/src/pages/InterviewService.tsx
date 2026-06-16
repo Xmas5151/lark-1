@@ -11,7 +11,8 @@ import {
 } from "lucide-react";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
-import { admissionEvents } from "@/data/admissionSchedule";
+import type { AdmissionEvent, FacultySchedule } from "@/data/admissionSchedule";
+import { useAdmissionScheduleData } from "@/hooks/useLarkData";
 
 type InterviewServiceType = "script" | "mock";
 type InterviewMode = "online" | "offline";
@@ -39,7 +40,7 @@ const DEADLINE_DAYS_REQUIRED = 7; // 面试预约：正式面试日前不足7个
 
 // ── 院校数据辅助函数 ───────────────────────────────────────────────────────────
 /** 获取所有有面试日期的大学名称列表（去重） */
-function getUniversitiesWithInterview(): string[] {
+function getUniversitiesWithInterview(admissionEvents: AdmissionEvent[]): string[] {
   const set = new Set<string>();
   admissionEvents.forEach(ev => {
     if (ev.faculties && ev.faculties.some((f: { interviewDate?: string }) => f.interviewDate)) {
@@ -50,7 +51,7 @@ function getUniversitiesWithInterview(): string[] {
 }
 
 /** 获取指定大学下有面试日期的学部列表 */
-function getFacultiesForUniversity(university: string): string[] {
+function getFacultiesForUniversity(admissionEvents: AdmissionEvent[], university: string): string[] {
   const ev = admissionEvents.find(e => e.university === university);
   if (!ev || !ev.faculties) return [];
   return ev.faculties
@@ -59,9 +60,9 @@ function getFacultiesForUniversity(university: string): string[] {
 }
 
 /** 从 admissionSchedule 中查找指定大学+学部的面试日期 */
-function getInterviewDate(university: string, faculty: string): string {
+function getInterviewDate(admissionEvents: AdmissionEvent[], university: string, faculty: string): string {
   if (!university || !faculty) return "";
-  const ev = admissionEvents.find(e => e.university === university);
+  const ev = admissionEvents.find((e) => e.university === university);
   if (!ev || !ev.faculties) return "";
   const f = ev.faculties.find((f: { faculty: string; interviewDate?: string }) => f.faculty === faculty);
   return f?.interviewDate ?? "";
@@ -580,6 +581,7 @@ function InfoItem({ label, value }: { label: string; value: string }) {
 }
 
 export default function InterviewService() {
+  const { admissionEvents } = useAdmissionScheduleData();
   const { user, loading: authLoading } = useAuth({ redirectOnUnauthenticated: true });
   const urlUniversity = getUrlParam("university");
   const urlFaculty = getUrlParam("faculty");
@@ -653,7 +655,7 @@ export default function InterviewService() {
     if (!formData.name || !formData.wechat || !formData.university || !formData.faculty) {
       setSubmitError("学员绑定信息或报考院校不完整，请返回学员资料或院校服务入口确认"); return;
     }
-    const autoInterviewDate = urlInterviewDate || getInterviewDate(formData.university, formData.faculty);
+    const autoInterviewDate = urlInterviewDate || getInterviewDate(admissionEvents, formData.university, formData.faculty);
 
     const filledSlots = formData.timeSlots.filter(s => s.date && s.period);
     if (filledSlots.length < SLOTS_REQUIRED) {
@@ -691,7 +693,7 @@ export default function InterviewService() {
   const doSubmit = async () => {
     setSubmitting(true); setSubmitError(null);
     try {
-      const latestInterviewDate = urlInterviewDate || getInterviewDate(formData.university, formData.faculty);
+      const latestInterviewDate = urlInterviewDate || getInterviewDate(admissionEvents, formData.university, formData.faculty);
       const latestDeadlineStatus = checkDeadline(latestInterviewDate);
       if (latestInterviewDate && latestDeadlineStatus.isDeadlinePassed) {
         setSubmitError(`距离正式面试日期不足 ${DEADLINE_DAYS_REQUIRED} 天或已截止，无法提交面试辅导预约。`);
@@ -716,7 +718,7 @@ export default function InterviewService() {
   };
 
   // ── 7个自然日截止判断（系统自动关联面试日期）──
-  const autoInterviewDate = urlInterviewDate || getInterviewDate(formData.university, formData.faculty);
+  const autoInterviewDate = urlInterviewDate || getInterviewDate(admissionEvents, formData.university, formData.faculty);
   const { isDeadlinePassed, interviewDateStr, daysLeft, workdaysLeft } = checkDeadline(autoInterviewDate);
   const isExpired = !!autoInterviewDate && isDeadlinePassed;
   const isOnline = formData.serviceType === "mock" && formData.interviewMode === "online";

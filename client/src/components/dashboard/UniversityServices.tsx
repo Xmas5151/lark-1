@@ -4,7 +4,8 @@ import {
   FileText, Mic, School, ChevronDown, ChevronUp,
   Clock, Info, ArrowRight, PenLine, MessagesSquare,
 } from "lucide-react";
-import { admissionEvents } from "@/data/admissionSchedule";
+import type { AdmissionEvent, FacultySchedule } from "@/data/admissionSchedule";
+import { useAdmissionScheduleData } from "@/hooks/useLarkData";
 import ServiceSidebar from "./ServiceSidebar";
 
 /** 计算距截止日期剩余工作日 */
@@ -38,7 +39,7 @@ function normalizeScheduleText(value: string): string {
     .trim();
 }
 
-function findAdmissionEvent(university: string) {
+function findAdmissionEvent(admissionEvents: AdmissionEvent[], university: string) {
   const normalized = normalizeScheduleText(university);
   return admissionEvents.find((event) => {
     const eventName = normalizeScheduleText(event.university);
@@ -47,13 +48,13 @@ function findAdmissionEvent(university: string) {
   });
 }
 
-function getDeadlineForUniversity(university: string): string {
-  const ev = findAdmissionEvent(university);
+function getDeadlineForUniversity(admissionEvents: AdmissionEvent[], university: string): string {
+  const ev = findAdmissionEvent(admissionEvents, university);
   return ev?.applicationEndOnline ?? "";
 }
 
-function getInterviewDateForFaculty(university: string, faculty: string, dept?: string | null): string {
-  const ev = findAdmissionEvent(university);
+function getInterviewDateForFaculty(admissionEvents: AdmissionEvent[], university: string, faculty: string, dept?: string | null): string {
+  const ev = findAdmissionEvent(admissionEvents, university);
   if (!ev) return "";
 
   const facultyKey = normalizeScheduleText(faculty);
@@ -85,6 +86,7 @@ function formatDate(dateStr: string): string {
 }
 
 export default function UniversityServices() {
+  const { admissionEvents } = useAdmissionScheduleData();
   const utils = trpc.useUtils();
   const { data: plans = [] } = trpc.applicationPlan.list.useQuery();
   const [expandedId, setExpandedId] = useState<number | null>(null);
@@ -132,8 +134,8 @@ export default function UniversityServices() {
           <div className="space-y-2">
             {plans.map((plan) => {
               const expanded = expandedId === plan.id;
-              const matchedDeadline = getDeadlineForUniversity(plan.university);
-              const matchedInterviewDate = getInterviewDateForFaculty(plan.university, plan.faculty, plan.dept);
+              const matchedDeadline = getDeadlineForUniversity(admissionEvents, plan.university);
+              const matchedInterviewDate = getInterviewDateForFaculty(admissionEvents, plan.university, plan.faculty, plan.dept);
               const deadline = plan.manualDeadlineDate || matchedDeadline;
               const interviewDate = plan.manualInterviewDate || matchedInterviewDate;
               const daysLeft = deadline ? calcDaysLeft(deadline) : null;

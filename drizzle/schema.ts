@@ -24,11 +24,10 @@ export const users = mysqlTable("users", {
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
   lastSignedIn: timestamp("lastSignedIn").defaultNow().notNull(),
 });
-
 export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;
 
-// ─── EJU 学习进度表 ───────────────────────────────────────────────────────────
+// ─── EJU 成绩表 ────────────────────────────────────────────────────────────────
 export const ejuScores = mysqlTable("ejuScores", {
   id: int("id").autoincrement().primaryKey(),
   userOpenId: varchar("userOpenId", { length: 64 }).notNull().unique(),
@@ -56,7 +55,6 @@ export const ejuScores = mysqlTable("ejuScores", {
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 });
-
 export type EjuScore = typeof ejuScores.$inferSelect;
 export type InsertEjuScore = typeof ejuScores.$inferInsert;
 
@@ -80,7 +78,6 @@ export const applicationPlans = mysqlTable("applicationPlans", {
 }, (t) => ({
   uniqPlan: uniqueIndex("uq_plan_user_univ_faculty").on(t.userOpenId, t.university, t.faculty),
 }));
-
 export type ApplicationPlan = typeof applicationPlans.$inferSelect;
 export type InsertApplicationPlan = typeof applicationPlans.$inferInsert;
 
@@ -137,11 +134,10 @@ export const interviewBookings = mysqlTable("interviewBookings", {
   adminNotes: text("adminNotes"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 });
-
 export type InterviewBooking = typeof interviewBookings.$inferSelect;
 export type InsertInterviewBooking = typeof interviewBookings.$inferInsert;
 
-// ─── 学员出愿学校绑定表（保留兼容） ──────────────────────────────────────────────
+// ─── 学员出愿学校绑定表 ────────────────────────────────────────────────────────
 export const studentSchools = mysqlTable("studentSchools", {
   id: int("id").autoincrement().primaryKey(),
   wechat: varchar("wechat", { length: 100 }).notNull(),
@@ -161,7 +157,6 @@ export const studentSchools = mysqlTable("studentSchools", {
   reminderTaskUid: varchar("reminderTaskUid", { length: 65 }),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 });
-
 export type StudentSchool = typeof studentSchools.$inferSelect;
 export type InsertStudentSchool = typeof studentSchools.$inferInsert;
 
@@ -179,7 +174,6 @@ export const checklistProgress = mysqlTable("checklistProgress", {
 }, (t) => ({
   uniqItem: uniqueIndex("uq_checklist_item").on(t.userOpenId, t.university, t.faculty, t.itemKey),
 }));
-
 export type ChecklistProgress = typeof checklistProgress.$inferSelect;
 export type InsertChecklistProgress = typeof checklistProgress.$inferInsert;
 
@@ -192,5 +186,85 @@ export const adminAccounts = mysqlTable("adminAccounts", {
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   lastLoginAt: timestamp("lastLoginAt"),
 });
-
 export type AdminAccount = typeof adminAccounts.$inferSelect;
+
+// ─── Lark 多维表格同步：院校与学部信息 ───────────────────────────────────────────
+export const larkUniversities = mysqlTable("lark_universities", {
+  id: int("id").autoincrement().primaryKey(),
+  subject: mysqlEnum("subject", ["liberal_arts", "science"]).notNull(),
+  larkRecordId: varchar("lark_record_id", { length: 128 }).notNull(),
+  universityName: varchar("university_name", { length: 200 }).notNull(),
+  faculty: varchar("faculty", { length: 200 }).notNull(),
+  dept: varchar("dept", { length: 200 }),
+  type: mysqlEnum("type", ["国立", "公立", "私立"]).default("私立").notNull(),
+  region: varchar("region", { length: 40 }).default("关东").notNull(),
+  tier: mysqlEnum("tier", ["顶尖", "高等级", "中位校", "保底校"]).default("中位校").notNull(),
+  tierRaw: varchar("tier_raw", { length: 100 }),
+  batch: varchar("batch", { length: 100 }),
+  examType: text("exam_type"),
+  ejuJapanese: text("eju_japanese"),
+  ejuMath: text("eju_math"),
+  ejuSocial: text("eju_social"),
+  ejuSessions: text("eju_sessions"),
+  englishReq: text("english_req"),
+  motivationLetter: text("motivation_letter"),
+  scoreMin: int("score_min"),
+  scoreMid: int("score_mid"),
+  jpMin: int("jp_min"),
+  jpMid: int("jp_mid"),
+  notes: text("notes"),
+  published: int("published").default(1).notNull(),
+  lastSyncedAt: timestamp("last_synced_at").defaultNow().notNull(),
+}, (t) => ({
+  uniqLarkUniversityRecord: uniqueIndex("uq_lark_universities_record").on(t.subject, t.larkRecordId),
+}));
+export type LarkUniversity = typeof larkUniversities.$inferSelect;
+export type InsertLarkUniversity = typeof larkUniversities.$inferInsert;
+
+// ─── Lark 多维表格同步：出愿日程 ────────────────────────────────────────────────
+export const larkAdmissionSchedules = mysqlTable("lark_admission_schedules", {
+  id: int("id").autoincrement().primaryKey(),
+  subject: mysqlEnum("subject", ["liberal_arts", "science"]).notNull(),
+  larkRecordId: varchar("lark_record_id", { length: 128 }).notNull(),
+  university: varchar("university", { length: 200 }).notNull(),
+  universityBase: varchar("university_base", { length: 200 }),
+  faculty: varchar("faculty", { length: 200 }).notNull(),
+  dept: varchar("dept", { length: 200 }),
+  type: mysqlEnum("type", ["国立", "公立", "私立"]).default("私立").notNull(),
+  region: varchar("region", { length: 40 }).default("关东").notNull(),
+  tier: mysqlEnum("tier", ["顶尖", "高等级", "中位校", "保底校"]).default("中位校").notNull(),
+  applicationStartOnline: varchar("application_start_online", { length: 50 }),
+  applicationEndOnline: varchar("application_end_online", { length: 50 }),
+  applicationStartDoc: varchar("application_start_doc", { length: 50 }),
+  applicationEndDoc: varchar("application_end_doc", { length: 50 }),
+  examDate: varchar("exam_date", { length: 50 }),
+  interviewDate: varchar("interview_date", { length: 50 }),
+  resultDate: varchar("result_date", { length: 50 }),
+  recruitmentUrl: text("recruitment_url"),
+  recruitmentYear: varchar("recruitment_year", { length: 50 }),
+  published: int("published").default(1).notNull(),
+  lastSyncedAt: timestamp("last_synced_at").defaultNow().notNull(),
+}, (t) => ({
+  uniqLarkScheduleRecord: uniqueIndex("uq_lark_admission_schedules_record").on(t.subject, t.larkRecordId),
+}));
+export type LarkAdmissionSchedule = typeof larkAdmissionSchedules.$inferSelect;
+export type InsertLarkAdmissionSchedule = typeof larkAdmissionSchedules.$inferInsert;
+
+// ─── Lark 自动同步配置（存储 Heartbeat cron taskUid） ────────────────────────────
+export const larkSyncConfig = mysqlTable("lark_sync_config", {
+  id: int("id").autoincrement().primaryKey(),
+  // Heartbeat 定时任务的 taskUid，用于 update/delete/pause/resume
+  cronTaskUid: varchar("cron_task_uid", { length: 128 }),
+  // 6-field cron 表达式（UTC），例如 "0 */30 * * * *" 表示每30分钟
+  cronExpression: varchar("cron_expression", { length: 100 }).default("0 */30 * * * *"),
+  // 是否启用自动同步
+  enabled: int("enabled").default(0).notNull(),
+  // 最后一次自动同步时间
+  lastAutoSyncedAt: timestamp("last_auto_synced_at"),
+  // 最后一次同步结果摘要
+  lastSyncResult: text("last_sync_result"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+export type LarkSyncConfig = typeof larkSyncConfig.$inferSelect;
+export type InsertLarkSyncConfig = typeof larkSyncConfig.$inferInsert;

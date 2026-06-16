@@ -68,16 +68,17 @@ export async function notifyOwner(
 ): Promise<boolean> {
   const { title, content } = validatePayload(payload);
 
-  if (!ENV.forgeApiUrl || !ENV.forgeApiKey) {
-    if (ENV.demoAuthEnabled) {
-      console.info("[Notification][demo] skipped owner notification:", { title, content });
-      return true;
-    }
+  if (!ENV.forgeApiUrl) {
     throw new TRPCError({
       code: "INTERNAL_SERVER_ERROR",
-      message: !ENV.forgeApiUrl
-        ? "Notification service URL is not configured."
-        : "Notification service API key is not configured.",
+      message: "Notification service URL is not configured.",
+    });
+  }
+
+  if (!ENV.forgeApiKey) {
+    throw new TRPCError({
+      code: "INTERNAL_SERVER_ERROR",
+      message: "Notification service API key is not configured.",
     });
   }
 

@@ -1,5 +1,5 @@
 export const ENV = {
-  appId: process.env.VITE_APP_ID ?? process.env.WECHAT_OPEN_APP_ID ?? "",
+  appId: process.env.VITE_APP_ID ?? "",
   cookieSecret: process.env.JWT_SECRET ?? "",
   databaseUrl: process.env.DATABASE_URL ?? "",
   oAuthServerUrl: process.env.OAUTH_SERVER_URL ?? "",
@@ -7,10 +7,12 @@ export const ENV = {
   isProduction: process.env.NODE_ENV === "production",
   forgeApiUrl: process.env.BUILT_IN_FORGE_API_URL ?? "",
   forgeApiKey: process.env.BUILT_IN_FORGE_API_KEY ?? "",
-  wechatOpenAppId: process.env.WECHAT_OPEN_APP_ID ?? "",
-  wechatOpenAppSecret: process.env.WECHAT_OPEN_APP_SECRET ?? "",
-  wechatOpenRedirectUri:
-    process.env.WECHAT_OPEN_REDIRECT_URI ??
-    "https://gos.qichengshu.com/api/auth/wechat/callback",
   demoAuthEnabled: process.env.DEMO_AUTH_ENABLED === "1",
+  // Lark / 飞书 应用凭证
+  larkAppId: process.env.LARK_APP_ID ?? "",
+  larkAppSecret: process.env.LARK_APP_SECRET ?? "",
+  larkWenkeAppToken: process.env.LARK_WENKE_APP_TOKEN ?? "",
+  larkWenkeTableId: process.env.LARK_WENKE_TABLE_ID ?? "",
+  larkRikeAppToken: process.env.LARK_RIKE_APP_TOKEN ?? "",
+  larkRikeTableId: process.env.LARK_RIKE_TABLE_ID ?? "",
 };

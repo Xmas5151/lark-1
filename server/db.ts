@@ -6,6 +6,8 @@ import {
   users, writingSubmissions, interviewBookings, studentSchools, checklistProgress,
   adminAccounts, ejuScores, applicationPlans,
   WritingSubmission, InterviewBooking, StudentSchool, ChecklistProgress, AdminAccount,
+  InsertLarkUniversity, InsertLarkAdmissionSchedule, larkUniversities, larkAdmissionSchedules, LarkUniversity, LarkAdmissionSchedule,
+  larkSyncConfig, LarkSyncConfig,
   EjuScore, ApplicationPlan,
 } from "../drizzle/schema";
 import { ENV } from "./_core/env";
@@ -783,4 +785,115 @@ export async function listSchoolsWithReminder(): Promise<StudentSchool[]> {
   if (!db) return inMemoryStudentSchools.filter((item) => item.reminderEnabled === 1);
   return db.select().from(studentSchools)
     .where(eq(studentSchools.reminderEnabled, 1));
+}
+
+// ─── Lark synced data ─────────────────────────────────────────────────────────
+export async function clearLarkUniversities(): Promise<void> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.delete(larkUniversities);
+}
+
+export async function upsertLarkUniversity(data: InsertLarkUniversity): Promise<void> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const { subject, larkRecordId, ...rest } = data;
+  await db.insert(larkUniversities)
+    .values(data)
+    .onDuplicateKeyUpdate({ set: { ...rest, lastSyncedAt: new Date() } });
+}
+
+/**
+ * 批量插入院校数据（每批 200 条，用于全量同步后快速写入）
+ */
+export async function batchInsertLarkUniversities(rows: InsertLarkUniversity[]): Promise<void> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const BATCH_SIZE = 200;
+  for (let i = 0; i < rows.length; i += BATCH_SIZE) {
+    const batch = rows.slice(i, i + BATCH_SIZE);
+    await db.insert(larkUniversities).values(batch);
+  }
+}
+
+export async function listLarkUniversities(): Promise<LarkUniversity[]> {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(larkUniversities)
+    .where(eq(larkUniversities.published, 1))
+    .orderBy(larkUniversities.universityName, larkUniversities.faculty, larkUniversities.dept);
+}
+
+export async function clearLarkAdmissionSchedules(): Promise<void> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.delete(larkAdmissionSchedules);
+}
+
+export async function upsertLarkAdmissionSchedule(data: InsertLarkAdmissionSchedule): Promise<void> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const { subject, larkRecordId, ...rest } = data;
+  await db.insert(larkAdmissionSchedules)
+    .values(data)
+    .onDuplicateKeyUpdate({ set: { ...rest, lastSyncedAt: new Date() } });
+}
+
+/**
+ * 批量插入出愿日程数据（每批 200 条，用于全量同步后快速写入）
+ */
+export async function batchInsertLarkAdmissionSchedules(rows: InsertLarkAdmissionSchedule[]): Promise<void> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const BATCH_SIZE = 200;
+  for (let i = 0; i < rows.length; i += BATCH_SIZE) {
+    const batch = rows.slice(i, i + BATCH_SIZE);
+    await db.insert(larkAdmissionSchedules).values(batch);
+  }
+}
+
+export async function listLarkAdmissionSchedules(): Promise<LarkAdmissionSchedule[]> {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(larkAdmissionSchedules)
+    .where(eq(larkAdmissionSchedules.published, 1))
+    .orderBy(larkAdmissionSchedules.university, larkAdmissionSchedules.faculty, larkAdmissionSchedules.dept);
+}
+
+
+// ─── Lark 自动同步配置 ─────────────────────────────────────────────────────────
+
+/**
+ * 获取当前同步配置（始终只有一行，不存在则返回默认值）
+ */
+export async function getLarkSyncConfig(): Promise<LarkSyncConfig | null> {
+  const db = await getDb();
+  if (!db) return null;
+  const rows = await db.select().from(larkSyncConfig).limit(1);
+  return rows[0] ?? null;
+}
+
+/**
+ * 更新同步配置（upsert：存在则更新，不存在则插入）
+ */
+export async function upsertLarkSyncConfig(
+  patch: Partial<Pick<LarkSyncConfig, "cronTaskUid" | "cronExpression" | "enabled" | "lastAutoSyncedAt" | "lastSyncResult">>
+): Promise<void> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const existing = await getLarkSyncConfig();
+  const now = new Date();
+  if (existing) {
+    await db.update(larkSyncConfig)
+      .set({ ...patch, updatedAt: now })
+      .where(eq(larkSyncConfig.id, existing.id));
+  } else {
+    await db.insert(larkSyncConfig).values({
+      cronExpression: "0 */30 * * * *",
+      enabled: 0,
+      ...patch,
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
 }

@@ -42,9 +42,13 @@ import {
   addApplicationPlan,
   removeApplicationPlan,
   updateApplicationPlanManualDates,
+  listLarkUniversities,
+  listLarkAdmissionSchedules,
+  getLarkSyncConfig,
+  upsertLarkSyncConfig,
 } from "./db";
 import { invokeLLM } from "./_core/llm";
-import { createHeartbeatJob, deleteHeartbeatJob } from "./_core/heartbeat";
+import { createHeartbeatJob, updateHeartbeatJob, deleteHeartbeatJob, listHeartbeatJobs } from "./_core/heartbeat";
 import { universities } from "../client/src/data/universities";
 import type { FacultyInfo, University } from "../client/src/data/universities";
 import { admissionEvents } from "../client/src/data/admissionSchedule";
@@ -285,6 +289,118 @@ async function requireAdminSession(ctx: { req: import("express").Request; res: i
 }
 
 const statusEnum = z.enum(["pending", "reviewing", "done"]);
+
+type LarkUniversityRow = Awaited<ReturnType<typeof listLarkUniversities>>[number];
+type LarkScheduleRow = Awaited<ReturnType<typeof listLarkAdmissionSchedules>>[number];
+
+function universityRowsToApi(rows: LarkUniversityRow[]) {
+  const grouped = new Map<string, {
+    id: string;
+    name: string;
+    type: "国立" | "公立" | "私立";
+    region: string;
+    tier: "顶尖" | "高等级" | "中位校" | "保底校";
+    tierRaw: string;
+    faculties: Array<{
+      faculty: string;
+      dept: string;
+      batch: string;
+      examType: string;
+      ejuJapanese: string;
+      ejuMath: string;
+      ejuSocial: string;
+      ejuSessions: string;
+      englishReq: string;
+      motivationLetter: string;
+      stats: Array<{ year: string; applicants: number; passed: number; rate: string }>;
+      scoreMin: number | null;
+      scoreMid: number | null;
+      jpMin: number | null;
+      jpMid: number | null;
+      notes: string;
+    }>;
+  }>();
+  for (const row of rows) {
+    const key = row.universityName;
+    if (!grouped.has(key)) {
+      grouped.set(key, {
+        id: row.universityName,
+        name: row.universityName,
+        type: row.type,
+        region: row.region,
+        tier: row.tier,
+        tierRaw: row.tierRaw ?? row.tier,
+        faculties: [],
+      });
+    }
+    grouped.get(key)!.faculties.push({
+      faculty: row.faculty,
+      dept: row.dept ?? "",
+      batch: row.batch ?? "",
+      examType: row.examType ?? "",
+      ejuJapanese: row.ejuJapanese ?? "",
+      ejuMath: row.ejuMath ?? "",
+      ejuSocial: row.ejuSocial ?? "",
+      ejuSessions: row.ejuSessions ?? "",
+      englishReq: row.englishReq ?? "",
+      motivationLetter: row.motivationLetter ?? "",
+      stats: [],
+      scoreMin: row.scoreMin,
+      scoreMid: row.scoreMid,
+      jpMin: row.jpMin,
+      jpMid: row.jpMid,
+      notes: row.notes ?? "",
+    });
+  }
+  return Array.from(grouped.values());
+}
+
+function scheduleRowsToApi(rows: LarkScheduleRow[]) {
+  const grouped = new Map<string, {
+    id: string;
+    university: string;
+    universityBase: string;
+    type: "国立" | "公立" | "私立";
+    region: string;
+    tier: "顶尖" | "高等级" | "中位校" | "保底校";
+    applicationStartOnline: string;
+    applicationEndOnline: string;
+    applicationStartDoc: string;
+    applicationEndDoc: string;
+    faculties: Array<{ faculty: string; dept: string; examDate: string; interviewDate: string; resultDate: string }>;
+    recruitmentUrl?: string;
+    recruitmentYear?: string;
+  }>();
+  for (const row of rows) {
+    const key = row.university;
+    if (!grouped.has(key)) {
+      grouped.set(key, {
+        id: row.university,
+        university: row.university,
+        universityBase: row.universityBase ?? row.university,
+        type: row.type,
+        region: row.region,
+        tier: row.tier,
+        applicationStartOnline: row.applicationStartOnline ?? "",
+        applicationEndOnline: row.applicationEndOnline ?? "",
+        applicationStartDoc: row.applicationStartDoc ?? "",
+        applicationEndDoc: row.applicationEndDoc ?? "",
+        faculties: [],
+        recruitmentUrl: row.recruitmentUrl ?? undefined,
+        recruitmentYear: row.recruitmentYear ?? undefined,
+      });
+    }
+    grouped.get(key)!.faculties.push({
+      faculty: row.faculty,
+      dept: row.dept ?? "",
+      examDate: row.examDate ?? "",
+      interviewDate: row.interviewDate ?? "",
+      resultDate: row.resultDate ?? "",
+    });
+  }
+  return Array.from(grouped.values());
+}
+
 const subjectEnum = z.enum(["liberal_arts", "science"]);
 const chineseNameSchema = z.string()
   .trim()
@@ -316,6 +432,20 @@ const profileRequiredProcedure = protectedProcedure.use(({ ctx, next }) => {
 
 export const appRouter = router({
   system: systemRouter,
+
+
+  universities: router({
+    list: publicProcedure.query(async () => {
+      return universityRowsToApi(await listLarkUniversities());
+    }),
+  }),
+
+  admissionSchedules: router({
+    list: publicProcedure.query(async () => {
+      return scheduleRowsToApi(await listLarkAdmissionSchedules());
+    }),
+  }),
+
   auth: router({
     me: publicProcedure.query(opts => opts.ctx.user),
     completeProfile: protectedProcedure
@@ -857,6 +987,79 @@ export const appRouter = router({
       ctx.res.clearCookie(ADMIN_COOKIE_NAME, { ...cookieOpts, maxAge: -1 });
       return { success: true };
     }),
+    syncFromLark: publicProcedure
+      .mutation(async ({ ctx }) => {
+        await requireAdminSession(ctx);
+        const { syncAllFromLark } = await import("./larkSync");
+        return await syncAllFromLark();
+      }),
+
+    // ─── 自动定时同步配置接口 ────────────────────────────────────────────────────────────────
+
+    /** 获取当前自动同步配置 */
+    getLarkAutoSyncConfig: publicProcedure
+      .query(async ({ ctx }) => {
+        await requireAdminSession(ctx);
+        const config = await getLarkSyncConfig();
+        return {
+          enabled: (config?.enabled ?? 0) === 1,
+          cronExpression: config?.cronExpression ?? "0 */30 * * * *",
+          cronTaskUid: config?.cronTaskUid ?? null,
+          lastAutoSyncedAt: config?.lastAutoSyncedAt?.toISOString() ?? null,
+          lastSyncResult: config?.lastSyncResult ?? null,
+        };
+      }),
+
+    // 启用或更新自动同步（创建 / 更新 Heartbeat 定时任务）
+    enableLarkAutoSync: publicProcedure
+      .input(z.object({
+        // 6-field cron 表达式，例如 "0 */5 * * * *" 表示每5分钟
+        cronExpression: z.string().min(5),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        await requireAdminSession(ctx);
+        const existing = await getLarkSyncConfig();
+        if (existing?.cronTaskUid) {
+          // 已有任务：更新 cron 表达式并确保启用
+          await updateHeartbeatJob(existing.cronTaskUid, {
+            cron: input.cronExpression,
+            enable: true,
+          }, "");
+          await upsertLarkSyncConfig({
+            cronExpression: input.cronExpression,
+            enabled: 1,
+          });
+          return { success: true, action: "updated" as const };
+        } else {
+          // 新建任务
+          const result = await createHeartbeatJob({
+            name: "lark-auto-sync",
+            cron: input.cronExpression,
+            path: "/api/scheduled/lark-sync",
+            method: "POST",
+            description: "Lark 多维表格自动同步",
+          }, "");
+          await upsertLarkSyncConfig({
+            cronTaskUid: result.taskUid,
+            cronExpression: input.cronExpression,
+            enabled: 1,
+          });
+          return { success: true, action: "created" as const, taskUid: result.taskUid };
+        }
+      }),
+
+    /** 暂停自动同步 */
+    disableLarkAutoSync: publicProcedure
+      .mutation(async ({ ctx }) => {
+        await requireAdminSession(ctx);
+        const existing = await getLarkSyncConfig();
+        if (existing?.cronTaskUid) {
+          await updateHeartbeatJob(existing.cronTaskUid, { enable: false }, "");
+        }
+        await upsertLarkSyncConfig({ enabled: 0 });
+        return { success: true };
+      }),
+
     listStudents: publicProcedure
       .input(z.object({ keyword: z.string().optional() }))
       .query(async ({ input, ctx }) => {
@@ -885,6 +1088,12 @@ export const appRouter = router({
 
   // ─── 管理员后台（基于 Manus OAuth role） ─────────────────────────────────────
   admin: router({
+
+    syncFromLark: adminProcedure
+      .mutation(async () => {
+        const { syncAllFromLark } = await import("./larkSync");
+        return await syncAllFromLark();
+      }),
     listWritingSubmissions: adminProcedure
       .input(z.object({
         page: z.number().int().min(1).default(1),

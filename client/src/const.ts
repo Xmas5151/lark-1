@@ -7,7 +7,6 @@ export const getLoginUrl = (redirectTo?: string) => {
     const suffix = redirectTo ? `?redirect=${encodeURIComponent(redirectTo)}` : "";
     return `/api/auth/wechat/login${suffix}`;
   }
-
   const redirect = redirectTo ?? `${window.location.pathname}${window.location.search}`;
   const url = new URL("/api/auth/wechat/login", window.location.origin);
   url.searchParams.set("redirect", redirect || "/");
@@ -19,7 +18,6 @@ export const getDemoLoginUrl = (redirectTo?: string) => {
     const suffix = redirectTo ? `?redirect=${encodeURIComponent(redirectTo)}` : "";
     return `/api/auth/demo-login${suffix}`;
   }
-
   const redirect = redirectTo ?? `${window.location.pathname}${window.location.search}`;
   const url = new URL("/api/auth/demo-login", window.location.origin);
   url.searchParams.set("redirect", redirect || "/");

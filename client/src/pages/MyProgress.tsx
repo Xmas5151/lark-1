@@ -10,7 +10,8 @@ import {
   FileText, Calendar, ClipboardList, MessageSquare, BookOpen, X,
   AlertTriangle, Clock, CheckCircle, Bell, BellOff
 } from "lucide-react";
-import { admissionEvents, AdmissionEvent } from "@/data/admissionSchedule";
+import type { AdmissionEvent } from "@/data/admissionSchedule";
+import { useAdmissionScheduleData } from "@/hooks/useLarkData";
 
 // ─── 倒计时工具函数 ────────────────────────────────────────────────────────────
 
@@ -180,10 +181,11 @@ function DateRow({ label, value, isDeadline = false }: { label: string; value: s
 // ─── 学校进度卡片 ─────────────────────────────────────────────────────────────
 
 function SchoolProgressCard({
-  school, onRemove,
+  school, onRemove, admissionEvents,
 }: {
   school: { id: number; university: string; faculty: string; notes?: string | null; reminderEnabled?: number | null };
   onRemove: (id: number) => void;
+  admissionEvents: AdmissionEvent[];
 }) {
   const [expanded, setExpanded] = useState(false);
   const [activeTab, setActiveTab] = useState<"schedule" | "checklist" | "writing" | "interview">("schedule");
@@ -191,7 +193,7 @@ function SchoolProgressCard({
 
   const queryInput = useMemo(() => ({ university: school.university, faculty: school.faculty }), [school.university, school.faculty]);
 
-  const admissionInfo = useMemo<AdmissionEvent | undefined>(() => admissionEvents.find(e => e.university === school.university), [school.university]);
+  const admissionInfo = useMemo<AdmissionEvent | undefined>(() => admissionEvents.find((e) => e.university === school.university), [admissionEvents, school.university]);
   const facultySchedule = useMemo(() => admissionInfo?.faculties.find(f => f.faculty === school.faculty), [admissionInfo, school.faculty]);
   const nextDeadline = useMemo(() => getNextDeadline(admissionInfo, school.faculty), [admissionInfo, school.faculty]);
 
@@ -653,8 +655,8 @@ function SchoolProgressCard({
 
 // ─── 添加学校弹窗 ─────────────────────────────────────────────────────────────
 
-function AddSchoolModal({ wechat, name, onClose, onSuccess }: {
-  wechat: string; name: string; onClose: () => void; onSuccess: () => void;
+function AddSchoolModal({ wechat, name, onClose, onSuccess, admissionEvents }: {
+  wechat: string; name: string; onClose: () => void; onSuccess: () => void; admissionEvents: AdmissionEvent[];
 }) {
   const [university, setUniversity] = useState("");
   const [faculty, setFaculty] = useState("");
@@ -742,6 +744,7 @@ function AddSchoolModal({ wechat, name, onClose, onSuccess }: {
 // ─── 主页面 ───────────────────────────────────────────────────────────────────
 
 export default function MyProgress() {
+  const { admissionEvents } = useAdmissionScheduleData();
   const { user, loading: authLoading, isAuthenticated } = useAuth({ redirectOnUnauthenticated: true });
   const [wechat, setWechat] = useState("");
   const [name, setName] = useState("");
@@ -877,7 +880,7 @@ export default function MyProgress() {
             ) : (
               <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
                 {schools.map(school => (
-                  <SchoolProgressCard key={school.id} school={school} onRemove={handleRemove} />
+                  <SchoolProgressCard key={school.id} school={school} onRemove={handleRemove} admissionEvents={admissionEvents} />
                 ))}
               </div>
             )}
@@ -890,6 +893,7 @@ export default function MyProgress() {
           wechat={wechat} name={name}
           onClose={() => setShowAddModal(false)}
           onSuccess={() => refetchSchools()}
+          admissionEvents={admissionEvents}
         />
       )}
     </div>

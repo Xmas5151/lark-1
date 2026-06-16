@@ -11,7 +11,8 @@ import {
 } from "lucide-react";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
-import { admissionEvents } from "@/data/admissionSchedule";
+import type { AdmissionEvent, FacultySchedule } from "@/data/admissionSchedule";
+import { useAdmissionScheduleData } from "@/hooks/useLarkData";
 
 interface FormData {
   name: string; wechat: string;
@@ -77,7 +78,7 @@ function calcDaysLeft(dateStr: string): number | null {
   return Math.floor((target.getTime() - today.getTime()) / 86400000);
 }
 
-function getUniversitiesWithDeadline(): string[] {
+function getUniversitiesWithDeadline(admissionEvents: AdmissionEvent[]): string[] {
   const names = new Set<string>();
   admissionEvents.forEach(ev => {
     if (ev.applicationEndOnline) names.add(ev.university);
@@ -85,7 +86,7 @@ function getUniversitiesWithDeadline(): string[] {
   return Array.from(names).sort();
 }
 
-function getFacultiesForUniversity(university: string): string[] {
+function getFacultiesForUniversity(admissionEvents: AdmissionEvent[], university: string): string[] {
   const ev = admissionEvents.find(e => e.university === university);
   if (!ev) return [];
   return ev.faculties
@@ -93,7 +94,7 @@ function getFacultiesForUniversity(university: string): string[] {
     .filter((v, i, a) => a.indexOf(v) === i);
 }
 
-function getApplicationDeadline(university: string): string {
+function getApplicationDeadline(admissionEvents: AdmissionEvent[], university: string): string {
   const ev = admissionEvents.find(e => e.university === university);
   const candidates = [ev?.applicationEndOnline, ev?.applicationEndDoc].filter(Boolean) as string[];
   if (candidates.length === 0) return "";
@@ -441,6 +442,7 @@ function InfoItem({ label, value }: { label: string; value: string }) {
 }
 
 export default function WritingService() {
+  const { admissionEvents } = useAdmissionScheduleData();
   const { user, loading: authLoading } = useAuth({ redirectOnUnauthenticated: true });
   const urlUniversity = getUrlParam("university");
   const urlFaculty = getUrlParam("faculty");
@@ -484,7 +486,7 @@ export default function WritingService() {
   const activeNormalIsFull = canQuery && (countQuery.data?.activeNormalIsFull ?? false);
   const normalSubmitBlocked = serviceType === 'normal' && (normalFreeIsFull || activeNormalIsFull);
 
-  const autoDeadline = urlDeadline || getApplicationDeadline(formData.university);
+  const autoDeadline = urlDeadline || getApplicationDeadline(admissionEvents, formData.university);
   const { normalExpired, urgentExpired, daysLeft, deadlineDateStr } = checkDeadline(autoDeadline);
   const normalDeadlineBlocked = serviceType === 'normal' && normalExpired;
   const canSubmit = !normalSubmitBlocked && !normalDeadlineBlocked;
@@ -494,7 +496,7 @@ export default function WritingService() {
     try {
       const isUrgentOverride = overrideData?.type === 'urgent';
       const requestedServiceType = isUrgentOverride ? 'urgent' : serviceType;
-      const latestDeadline = urlDeadline || getApplicationDeadline(formData.university);
+      const latestDeadline = urlDeadline || getApplicationDeadline(admissionEvents, formData.university);
       const latestDeadlineStatus = checkDeadline(latestDeadline);
       if (requestedServiceType === 'normal' && latestDeadlineStatus.normalExpired) {
         setSubmitError(`距离出愿截止日不足 ${DEADLINE_DAYS_NORMAL} 天或已截止，无法提交普通修改。`);

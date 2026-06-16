@@ -6,8 +6,8 @@ import {
   Sparkles, Library, Plus, Trash2, School, FileText, Mic,
   ChevronDown, ChevronUp, Search, Filter, Loader2, AlertCircle,
 } from "lucide-react";
-import { universities } from "@/data/universities";
 import type { University, FacultyInfo } from "@/data/universities";
+import { useUniversitiesData } from "@/hooks/useLarkData";
 
 type SubTab = "ai" | "library";
 type TierFilter = "all" | "reach" | "match" | "safety";
@@ -53,6 +53,7 @@ function pickRecommendationScores(subject: string, ejuData: any) {
 }
 
 export default function ApplicationPlanModule() {
+  const { universities } = useUniversitiesData();
   const { user } = useAuth();
   const [subTab, setSubTab] = useState<SubTab>("ai");
 
@@ -193,6 +194,7 @@ export default function ApplicationPlanModule() {
           onAdd={handleAdd}
           existingPlans={plans}
           canAdd={canAdd}
+          universities={universities}
         />
       )}
     </div>
@@ -334,11 +336,12 @@ function addMutationDisabled(existingPlans: any[], university: string, faculty: 
 }
 
 function UniversityLibrary({
-  onAdd, existingPlans, canAdd,
+  onAdd, existingPlans, canAdd, universities,
 }: {
   onAdd: (item: any) => void;
   existingPlans: any[];
   canAdd: boolean;
+  universities: University[];
 }) {
   const [search, setSearch] = useState("");
   const [tierFilter, setTierFilter] = useState<TierFilter>("all");

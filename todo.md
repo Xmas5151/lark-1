@@ -1,52 +1,48 @@
-# Japan Study OS Web - 迁移 TODO
+# GOS Lark Sync 项目 TODO
 
-## 数据库 Schema
-- [x] 迁移 writingSubmissions 表
-- [x] 迁移 interviewBookings 表
-- [x] 迁移 studentSchools 表
-- [x] 迁移 checklistProgress 表
-- [x] 迁移 adminAccounts 表
-- [x] 执行 SQL 建表
+## 数据库 & 后端迁移
+- [x] 迁移 drizzle/schema.ts（含 lark_universities、lark_admission_schedules、lark_sync_config 三张表）
+- [x] 执行数据库 SQL 迁移
+- [x] 迁移 server/_core/env.ts（含 Lark 环境变量）
+- [x] 迁移 server/db.ts（含 Lark 数据库操作函数）
+- [x] 迁移 server/larkSync.ts（Lark API 同步核心逻辑）
+- [x] 迁移 server/routers.ts（含所有路由：universities、admissionSchedules、adminAuth、student 等）
+- [x] 更新 server/_core/index.ts（注册 /api/scheduled/lark-sync 端点）
+- [x] 更新 shared/const.ts（ADMIN_COOKIE_NAME 等）
 
-## 共享数据
-- [x] 迁移 shared/const.ts（全局常量）
-- [x] 迁移 shared/types.ts（类型定义）
-- [x] 迁移 client/src/data/universities.ts（328所院校数据）
-- [x] 迁移 client/src/data/admissionSchedule.ts（出愿时间表数据）
+## 前端迁移
+- [x] 迁移 client/index.html（字体、标题）
+- [x] 迁移 client/src/index.css（主题样式）
+- [x] 迁移 client/src/main.tsx（trpc 客户端配置）
+- [x] 迁移 client/src/const.ts（getLoginUrl、getDemoLoginUrl）
+- [x] 迁移 client/src/App.tsx（路由配置）
+- [x] 迁移 client/src/_core/hooks/useAuth.ts
+- [x] 迁移 client/src/hooks/useLarkData.ts
+- [x] 迁移 client/src/data/（universities.ts、admissionSchedule.ts 等静态数据）
+- [x] 迁移所有前端页面（Home、Universities、Schedule、Dashboard、AdminDashboard 等）
 
-## 后端
-- [x] 迁移 server/db.ts（全部查询函数）
-- [x] 迁移 server/routers.ts（全部接口）
-- [x] 添加 /api/upload-payment 上传接口
+## 依赖安装
+- [x] 安装 bcryptjs、multer、@types/bcryptjs、@types/multer
 
-## 前端页面
-- [x] 全局样式（index.css）与字体
-- [x] App.tsx 路由配置
-- [x] 首页 (Home.tsx) - 品牌介绍、服务入口、响应式导航、Footer
-- [x] 院校库 (Universities.tsx) - 328所大学搜索与筛选
-- [x] 出愿时间表 (Schedule.tsx) - 卡片式布局、筛选栏
-- [x] 志望理由书修改服务页 (WritingService.tsx)
-- [x] 面试辅导预约页 (InterviewService.tsx)
-- [x] 我的服务页 (MyServices.tsx)
-- [x] 管理员登录页 (AdminLogin.tsx)
-- [x] 管理员后台 (AdminDashboard.tsx)
+## 环境变量配置
+- [x] 配置 LARK_APP_ID、LARK_APP_SECRET、LARK_WENKE_APP_TOKEN 等
 
-## 文案修改（用户需求）
-- [x] 志望理由书提交成功弹窗：将"老师"改为"文书团队"
-- [x] 普通修改：提示 7 个工作日内交付，具体进度在学员页面查询
-- [x] 加急修改：提示 3 个工作日内交付，具体进度在学员页面查询
-- [x] 服务规则弹窗重要提示：区分普通/加急交付时间
-- [x] 联系销售老师付款 → 联系客服付款
+## Lark 应用权限配置
+- [x] 添加 bitable:app、bitable:app:readonly 等权限 scope
+- [x] 添加 Bot 能力（机器人功能）
+- [x] 发布版本 1.0.2（含 Bot 能力）— Released
+- [x] Lark API 403 权限问题已解决
 
-## 验证与发布
-- [x] 安装额外依赖（bcryptjs, multer, jose 等）
-- [x] TypeScript 类型检查（0 errors）
-- [x] 修复 keyword 关键词过滤（writing/interview 列表接口）
+## 同步功能优化
+- [x] 优化为批量插入（batch insert），同步耗时从超时降至 ~27 秒
+- [x] 添加 Heartbeat 平台认证（生产环境仅允许 cron 调用）
+
+## 验证
+- [x] TypeScript 编译无错误
+- [x] 服务器正常启动
+- [x] Lark API 凭证测试通过（tenant_access_token 获取成功）
+- [x] 完整同步测试通过（院校 3043 条，日程 3043 条）
 - [x] 保存 Checkpoint
 
-## 加急修改交互流程重设计（用户需求）
-- [x] 加急修改卡片默认灰色，仅显示加急服务规则，不可直接点击选中
-- [x] 点击加急卡片弹出"加急缴费说明"弹窗（含缴费方式说明 + 截图上传）
-- [x] 上传付款截图成功后，加急修改卡片变为可选激活状态
-- [x] 激活后才可填写志望理由书内容并提交
-- [x] 截图上传区域从表单中移除，整合到弹窗内
+## 待部署后完成
+- [ ] 配置 Manus Heartbeat 定时任务（每小时同步一次）

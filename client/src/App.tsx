@@ -21,11 +21,9 @@ import { useAuth } from "./_core/hooks/useAuth";
  */
 function StudentSystemRoutes() {
   const { loading, isAuthenticated, needsProfileCompletion } = useAuth();
-
   if (loading) return <LoginPage loading />;
   if (!isAuthenticated) return <LoginPage />;
   if (needsProfileCompletion) return <ProfileCompletion />;
-
   // 登录绑定成功后直接进入学员操作台
   return <Dashboard />;
 }

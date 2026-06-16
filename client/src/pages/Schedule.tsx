@@ -2,7 +2,8 @@
 // 数据来源：2026年度学部文科学校升学信息一览（183个大学/批次）
 
 import { useState, useMemo } from "react";
-import { admissionEvents, type AdmissionEvent } from "@/data/admissionSchedule";
+import type { AdmissionEvent } from "@/data/admissionSchedule";
+import { useAdmissionScheduleData } from "@/hooks/useLarkData";
 import { Calendar, X, AlertCircle, ChevronDown, ChevronUp, Search, ExternalLink, FileText, Clock, Filter } from "lucide-react";
 
 /** 计算距出愿截止日期还有多少天，负数表示已过期 */
@@ -61,6 +62,7 @@ export default function Schedule() {
   const [searchQuery, setSearchQuery] = useState("");
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [filterOpen, setFilterOpen] = useState(false);
+  const { admissionEvents } = useAdmissionScheduleData();
 
   const regions = ["全部", "北海道", "东北", "关东", "中部", "关西", "中国", "四国", "九州"];
   const types = ["全部", "国立", "公立", "私立"];
@@ -81,7 +83,7 @@ export default function Schedule() {
         const db = b.applicationEndOnline || b.applicationEndDoc || "9999-99-99";
         return da.localeCompare(db);
       });
-  }, [selectedType, selectedRegion, selectedTier, searchQuery]);
+  }, [admissionEvents, selectedType, selectedRegion, selectedTier, searchQuery]);
 
   const hasFilters = selectedType !== "全部" || selectedRegion !== "全部" || selectedTier !== "全部" || searchQuery;
 

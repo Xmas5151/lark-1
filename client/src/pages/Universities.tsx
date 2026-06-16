@@ -3,7 +3,8 @@
 
 import { useState, useMemo } from "react";
 import { Search, ChevronDown, ChevronUp, X, TrendingDown, TrendingUp, BarChart2, Filter, GraduationCap } from "lucide-react";
-import { universities, type University, type FacultyInfo } from "@/data/universities";
+import type { University, FacultyInfo } from "@/data/universities";
+import { useUniversitiesData } from "@/hooks/useLarkData";
 
 const regions = ["全部", "北海道", "东北", "关东", "中部", "关西", "中国", "四国", "九州"];
 const universityTypes = ["全部", "国公立", "私立"];
@@ -81,6 +82,7 @@ export default function Universities() {
   const [selectedTier, setSelectedTier] = useState("全部");
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [filterOpen, setFilterOpen] = useState(false);
+  const { universities } = useUniversitiesData();
 
   const filtered = useMemo(() => {
     return universities.filter((u) => {

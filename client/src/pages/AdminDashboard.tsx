@@ -6,11 +6,12 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import {
   ShieldCheck, Search, Users, BookOpen, Mic, LogOut,
   ChevronDown, ChevronUp, CheckCircle2, Clock, AlertCircle,
-  GraduationCap, Building2, Zap, XCircle, Eye
+  GraduationCap, Building2, Zap, XCircle, Eye, RefreshCw, Database, Timer, CheckCircle, PauseCircle
 } from "lucide-react";
 
 // ─── 状态标签 ─────────────────────────────────────────────────────────────────
@@ -317,6 +318,7 @@ export default function AdminDashboardNew() {
   const [, navigate] = useLocation();
   const [keyword, setKeyword] = useState("");
   const [searchInput, setSearchInput] = useState("");
+  const [selectedCron, setSelectedCron] = useState("0 */30 * * * *");
 
   // 验证管理员 session
   const meQuery = trpc.adminAuth.me.useQuery(undefined, { retry: false });
@@ -338,6 +340,48 @@ export default function AdminDashboardNew() {
     { keyword: keyword || undefined },
     { enabled: !!meQuery.data }
   );
+
+  const larkSyncMutation = trpc.adminAuth.syncFromLark.useMutation({
+    onSuccess: (result) => {
+      const universityImported = result.universities.reduce((sum, item) => sum + item.imported, 0);
+      const scheduleImported = result.schedules.reduce((sum, item) => sum + item.imported, 0);
+      toast.success(`Lark 同步完成：院校 ${universityImported} 条，日程 ${scheduleImported} 条`);
+      studentsQuery.refetch();
+    },
+    onError: (error) => {
+      toast.error(error.message || "Lark 同步失败，请检查服务端环境变量和飞书权限");
+    },
+  });
+
+  // ─── 自动同步配置 ─────────────────────────────────────────────────────────────
+  const autoSyncConfigQuery = trpc.adminAuth.getLarkAutoSyncConfig.useQuery(
+    undefined,
+    { enabled: !!meQuery.data, refetchInterval: 60_000 }
+  );
+  const utils = trpc.useUtils();
+
+  const enableAutoSyncMutation = trpc.adminAuth.enableLarkAutoSync.useMutation({
+    onSuccess: (data) => {
+      toast.success(data.action === "created" ? "自动同步已启用" : "自动同步频率已更新");
+      utils.adminAuth.getLarkAutoSyncConfig.invalidate();
+    },
+    onError: (err) => toast.error(err.message || "启用自动同步失败"),
+  });
+
+  const disableAutoSyncMutation = trpc.adminAuth.disableLarkAutoSync.useMutation({
+    onSuccess: () => {
+      toast.success("自动同步已暂停");
+      utils.adminAuth.getLarkAutoSyncConfig.invalidate();
+    },
+    onError: (err) => toast.error(err.message || "暂停自动同步失败"),
+  });
+
+  // 当配置加载完成后，同步 selectedCron
+  useEffect(() => {
+    if (autoSyncConfigQuery.data?.cronExpression) {
+      setSelectedCron(autoSyncConfigQuery.data.cronExpression);
+    }
+  }, [autoSyncConfigQuery.data?.cronExpression]);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -437,6 +481,112 @@ export default function AdminDashboardNew() {
             </CardContent>
           </Card>
         </div>
+
+        <Card className="bg-slate-800/50 border-slate-700/50 mb-6">
+          <CardContent className="p-4 space-y-4">
+            {/* 手动同步行 */}
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-3">
+                <div className="w-9 h-9 rounded-lg bg-cyan-500/20 flex items-center justify-center shrink-0">
+                  <Database className="w-4 h-4 text-cyan-300" />
+                </div>
+                <div>
+                  <h2 className="text-white font-semibold text-sm">Lark 多维表格同步</h2>
+                  <p className="text-slate-400 text-xs mt-1 leading-relaxed">
+                    修改飞书多维表格后，点击此按鈕将院校库与出愿日程写入网站数据库。页面读取数据库；首次同步前会自动使用内置数据兆底。
+                  </p>
+                </div>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                disabled={larkSyncMutation.isPending}
+                onClick={() => larkSyncMutation.mutate()}
+                className="bg-cyan-600 hover:bg-cyan-500 text-white gap-1.5 shrink-0"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${larkSyncMutation.isPending ? "animate-spin" : ""}`} />
+                {larkSyncMutation.isPending ? "同步中..." : "立即同步 Lark"}
+              </Button>
+            </div>
+
+            {/* 分隔线 */}
+            <div className="border-t border-slate-700/50" />
+
+            {/* 自动同步设置行 */}
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-3">
+                <div className="w-9 h-9 rounded-lg bg-violet-500/20 flex items-center justify-center shrink-0">
+                  <Timer className="w-4 h-4 text-violet-300" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-white font-semibold text-sm">自动定时同步</h2>
+                    {autoSyncConfigQuery.data?.enabled ? (
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs bg-green-500/20 text-green-400 border border-green-500/30">
+                        <CheckCircle className="w-3 h-3" />已启用
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs bg-slate-500/20 text-slate-400 border border-slate-500/30">
+                        <PauseCircle className="w-3 h-3" />已暂停
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-slate-400 text-xs mt-1 leading-relaxed">
+                    启用后系统将按设定频率自动拉取 Lark 数据并写入数据库，用户刷新页面即可看到最新内容。
+                    {autoSyncConfigQuery.data?.lastAutoSyncedAt && (
+                      <span className="block mt-0.5 text-slate-500">
+                        上次自动同步：{new Date(autoSyncConfigQuery.data.lastAutoSyncedAt).toLocaleString("zh-CN")}
+                        {autoSyncConfigQuery.data.lastSyncResult && ` · ${autoSyncConfigQuery.data.lastSyncResult}`}
+                      </span>
+                    )}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <Select
+                  value={selectedCron}
+                  onValueChange={setSelectedCron}
+                  disabled={enableAutoSyncMutation.isPending || disableAutoSyncMutation.isPending}
+                >
+                  <SelectTrigger className="h-8 text-xs bg-slate-700 border-slate-600 text-slate-200 w-32">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="bg-slate-800 border-slate-700 text-slate-200">
+                    <SelectItem value="0 */5 * * * *" className="text-xs">每 5 分钟</SelectItem>
+                    <SelectItem value="0 */15 * * * *" className="text-xs">每 15 分钟</SelectItem>
+                    <SelectItem value="0 */30 * * * *" className="text-xs">每 30 分钟</SelectItem>
+                    <SelectItem value="0 0 * * * *" className="text-xs">每 1 小时</SelectItem>
+                    <SelectItem value="0 0 */6 * * *" className="text-xs">每 6 小时</SelectItem>
+                  </SelectContent>
+                </Select>
+                {autoSyncConfigQuery.data?.enabled ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={disableAutoSyncMutation.isPending || enableAutoSyncMutation.isPending}
+                    onClick={() => disableAutoSyncMutation.mutate()}
+                    className="h-8 text-xs border-slate-600 text-slate-300 hover:text-white bg-transparent gap-1"
+                  >
+                    <PauseCircle className="w-3.5 h-3.5" />
+                    {disableAutoSyncMutation.isPending ? "暂停中..." : "暂停自动"}
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={enableAutoSyncMutation.isPending || disableAutoSyncMutation.isPending}
+                    onClick={() => enableAutoSyncMutation.mutate({ cronExpression: selectedCron })}
+                    className="h-8 text-xs bg-violet-600 hover:bg-violet-500 text-white gap-1"
+                  >
+                    <CheckCircle className="w-3.5 h-3.5" />
+                    {enableAutoSyncMutation.isPending ? "启用中..." : "启用自动"}
+                  </Button>
+                )}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
 
                 {/* 标签页导航 */}
         <Tabs defaultValue="students">

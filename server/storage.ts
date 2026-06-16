@@ -2,8 +2,6 @@
 // Uploads via Forge Server presigned URL to S3 (PUT direct).
 // Downloads return /manus-storage/{key} paths served via 307 redirect.
 
-import { promises as fs } from "fs";
-import path from "path";
 import { ENV } from "./_core/env";
 
 function getForgeConfig() {
@@ -35,17 +33,8 @@ export async function storagePut(
   data: Buffer | Uint8Array | string,
   contentType = "application/octet-stream",
 ): Promise<{ key: string; url: string }> {
-  const key = appendHashSuffix(normalizeKey(relKey));
-
-  if (ENV.demoAuthEnabled && (!ENV.forgeApiUrl || !ENV.forgeApiKey)) {
-    const localDir = path.resolve(process.cwd(), "public", "demo-storage", path.dirname(key));
-    await fs.mkdir(localDir, { recursive: true });
-    const localPath = path.join(localDir, path.basename(key));
-    await fs.writeFile(localPath, typeof data === "string" ? Buffer.from(data) : Buffer.from(data));
-    return { key, url: `/demo-storage/${key}` };
-  }
-
   const { forgeUrl, forgeKey } = getForgeConfig();
+  const key = appendHashSuffix(normalizeKey(relKey));
 
   // 1. Get presigned PUT URL from Forge
   const presignUrl = new URL("v1/storage/presign/put", forgeUrl + "/");

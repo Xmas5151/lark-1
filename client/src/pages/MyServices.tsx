@@ -11,7 +11,8 @@ import {
   Video, MapPin, ExternalLink, AlertCircle, Loader2,
   User, Phone, Zap, Send, LayoutDashboard
 } from "lucide-react";
-import { admissionEvents, AdmissionEvent, type FacultySchedule } from "@/data/admissionSchedule";
+import type { AdmissionEvent, FacultySchedule } from "@/data/admissionSchedule";
+import { useAdmissionScheduleData } from "@/hooks/useLarkData";
 
 // ─── 倒计时工具函数 ────────────────────────────────────────────────────────────
 function daysUntil(dateStr: string): number | null {
@@ -330,7 +331,7 @@ function WritingCard({ writing }: { writing: Writing }) {
 // ─── 学校进度卡片（出愿进度 Tab 用）─────────────────────────────────────────
 type School = { id: number; wechat: string; name: string; university: string; faculty: string; notes?: string | null; manualDeadlineDate?: string | null; manualInterviewDate?: string | null; reminderEnabled?: number | boolean | null };
 
-function SchoolProgressCard({ school, onRemove }: { school: School; onRemove: (id: number) => void }) {
+function SchoolProgressCard({ school, onRemove, admissionEvents }: { school: School; onRemove: (id: number) => void; admissionEvents: AdmissionEvent[] }) {
   const [expanded, setExpanded] = useState(false);
   const [activeTab, setActiveTab] = useState<"schedule" | "checklist" | "writing" | "interview">("schedule");
   const [reminderOn, setReminderOn] = useState<boolean>(!!(school.reminderEnabled));
@@ -598,7 +599,7 @@ function SchoolProgressCard({ school, onRemove }: { school: School; onRemove: (i
 }
 
 // ─── 添加学校弹窗 ─────────────────────────────────────────────────────────────
-function AddSchoolModal({ wechat, name, onClose, onSuccess }: { wechat: string; name: string; onClose: () => void; onSuccess: () => void }) {
+function AddSchoolModal({ wechat, name, onClose, onSuccess, admissionEvents }: { wechat: string; name: string; onClose: () => void; onSuccess: () => void; admissionEvents: AdmissionEvent[] }) {
   const [university, setUniversity] = useState("");
   const [faculty, setFaculty] = useState("");
   const [notes, setNotes] = useState("");
@@ -675,6 +676,7 @@ function AddSchoolModal({ wechat, name, onClose, onSuccess }: { wechat: string; 
 
 // ─── 主页面 ───────────────────────────────────────────────────────────────────
 export default function MyServices() {
+  const { admissionEvents } = useAdmissionScheduleData();
   const { user, loading: authLoading, isAuthenticated } = useAuth({ redirectOnUnauthenticated: true });
   const [wechat, setWechat] = useState("");
   const [name, setName] = useState("");
@@ -911,7 +913,7 @@ export default function MyServices() {
                   ) : (
                     <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
                       {schools.map(school => (
-                        <SchoolProgressCard key={school.id} school={school} onRemove={handleRemove} />
+                        <SchoolProgressCard key={school.id} school={school} onRemove={handleRemove} admissionEvents={admissionEvents} />
                       ))}
                     </div>
                   )}
@@ -1011,7 +1013,7 @@ export default function MyServices() {
       </main>
 
       {showAddModal && (
-        <AddSchoolModal wechat={wechat} name={name} onClose={() => setShowAddModal(false)} onSuccess={() => refetchSchools()} />
+        <AddSchoolModal wechat={wechat} name={name} onClose={() => setShowAddModal(false)} onSuccess={() => refetchSchools()} admissionEvents={admissionEvents} />
       )}
     </div>
   );

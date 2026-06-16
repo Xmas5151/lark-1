@@ -8,18 +8,10 @@ import {
   GraduationCap, Clock, FileText, ChevronRight,
   Sparkles,
 } from "lucide-react";
-import { universities } from "@/data/universities";
-import { admissionEvents } from "@/data/admissionSchedule";
+import { useAdmissionScheduleData, useUniversitiesData } from "@/hooks/useLarkData";
 
 const HERO_BG =
   "https://d2xsxph8kpxj0f.cloudfront.net/310519663652863373/8jrbaxAQHAcQLf2jcBcAdg/hero-bg-eFaQbbuv8EzVSRNMfWSJrM.webp";
-
-const stats = [
-  { value: universities.length,                                        unit: "所", label: "收录院校",       color: "var(--red)" },
-  { value: universities.reduce((a, u) => a + u.faculties.length, 0),  unit: "个", label: "留学生入试学部",  color: "var(--blue)" },
-  { value: admissionEvents.length,                                     unit: "条", label: "最新出愿日程",   color: "var(--red)" },
-  { value: 2,                                                          unit: "回", label: "EJU年度场次",    color: "var(--blue)" },
-];
 
 const features = [
   {
@@ -109,6 +101,15 @@ const services = [
 ];
 
 export default function Home() {
+  const { universities } = useUniversitiesData();
+  const { admissionEvents } = useAdmissionScheduleData();
+  const stats = [
+    { value: universities.length, unit: "所", label: "收录院校", color: "var(--red)" },
+    { value: universities.reduce((a, u) => a + u.faculties.length, 0), unit: "个", label: "留学生入试学部", color: "var(--blue)" },
+    { value: admissionEvents.length, unit: "条", label: "出愿日程", color: "var(--red)" },
+    { value: 2, unit: "回", label: "EJU年度场次", color: "var(--blue)" },
+  ];
+
   return (
     <div>
 
